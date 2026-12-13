@@ -36,7 +36,7 @@ h1{font-size:36px;line-height:1.05;font-weight:700;letter-spacing:-.025em;margin
   <p>Peak night, 13–14 December. Point your phone at the sky to see the radiant, meteor paths, planets, stars and galaxies exactly where they are.</p>
   <button class="btn pri" id="go">Start live sky view</button>
   <button class="btn" id="touch">Explore by touch</button>
-  <small>Live view uses your camera, compass and motion sensors.</small>
+  <small>Live view uses your camera, compass and motion sensors. Stars, planets and the radiant are live; meteor streaks are simulated.</small>
 </div></div>
 
 <style>
@@ -53,7 +53,7 @@ h1{font-size:36px;line-height:1.05;font-weight:700;letter-spacing:-.025em;margin
 .rnd{width:40px;height:40px;border-radius:20px;background:rgba(255,255,255,.14);flex:none;display:grid;place-items:center;font-size:15px}
 @keyframes drop{from{opacity:0;transform:translateY(-14px) scale(.96)}}
 @keyframes rise{from{opacity:0;transform:translateY(18px) scale(.96)}}
-#sim{position:fixed;z-index:2;left:14px;bottom:calc(var(--sb) + 96px);font-size:13px;color:var(--mu);background:rgba(8,10,18,.5);padding:6px 12px;border-radius:14px;max-width:calc(100% - 170px)}
+#sim{position:fixed;z-index:3;left:12px;bottom:calc(var(--sb) + 92px);min-height:44px;font-size:13px;line-height:1.25;text-align:left;color:var(--mu);background:rgba(8,10,18,.55);padding:6px 12px;border-radius:16px;max-width:calc(100% - 172px)}#sim b{display:block;color:var(--ink);font-weight:600}
 #saw{position:fixed;z-index:3;right:12px;bottom:calc(var(--sb) + 90px);height:50px;border-radius:25px;padding:0 18px 0 14px;display:flex;align-items:center;gap:8px;font-weight:600;font-size:16px}
 #saw svg{width:22px;height:22px}#saw i{font-style:normal;color:var(--ac);font-variant-numeric:tabular-nums}
 #saw.pop{animation:pop .4s var(--ease)}@keyframes pop{40%{transform:scale(1.12)}}
@@ -72,7 +72,7 @@ h1{font-size:36px;line-height:1.05;font-weight:700;letter-spacing:-.025em;margin
 <canvas id="sky" aria-label="Live sky view. Drag to look around, tap an object for details."></canvas>
 <div id="top" class="glass"><div><b id="clk">--</b><span id="plc">Bengaluru</span></div><div><b id="lkd">--</b><span id="lka">--</span></div></div>
 <div id="guide" class="glass" hidden><div><b id="gname"></b><span id="ghow"></span></div><button class="rnd" id="gx" aria-label="Stop guiding">✕</button></div>
-<div id="sim" hidden></div>
+<button id="sim" hidden></button>
 <button id="saw" class="glass" aria-label="Log a meteor you saw"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Saw one <i id="sawn">0</i></button>
 <div id="info" class="glass" hidden><button class="rnd" id="ix" aria-label="Close">✕</button><h3 id="iname"></h3><p id="isub"></p><p class="live" id="ilive"></p><p id="ifact"></p><button class="btn pri" id="igo">Guide me there</button></div>
 <nav id="dock" class="glass" aria-label="Sky controls">
@@ -253,7 +253,7 @@ const GW=glow('255,255,255'),GB=glow('190,205,255');
 function txt(s,x,y,col,w){ctx.font=(w||500)+' 13px '+FONT;ctx.lineWidth=3;ctx.strokeStyle='rgba(2,4,10,.62)';ctx.strokeText(s,x,y);ctx.fillStyle=col;ctx.fillText(s,x,y)}
 function ring(c,rad,n){const u=norm(Math.abs(c[2])>.98?cross(c,[1,0,0]):cross(c,[0,0,1])),w=cross(c,u),cr=C(rad),sr=S(rad);let pen=false;ctx.beginPath();
   for(let k=0;k<=n;k++){const a=k/n*360,ca=C(a),sa=S(a);if(pj(c[0]*cr+(u[0]*ca+w[0]*sa)*sr,c[1]*cr+(u[1]*ca+w[1]*sa)*sr,c[2]*cr+(u[2]*ca+w[2]*sa)*sr)){pen?ctx.lineTo(PX,PY):ctx.moveTo(PX,PY);pen=true}else pen=false}ctx.stroke()}
-let PK=[],mets=[],nextM=0,armedM=false,target=null,locked=false,lockT=0;
+let PK=[],mets=[],nextM=0,armedM=false,metN=0,lastMet=null,target=null,locked=false,lockT=0;
 function spawn(ts){
   const R=RAD.h;if(R[2]<=0)return;let P=null;
   for(let k=0;k<24&&!P;k++){let c;
@@ -262,18 +262,18 @@ function spawn(ts){
     const cd=dot(c,R);if(c[2]>.1&&cd<.985&&cd>-.3)P=c}
   if(!P)return;
   const cd=dot(P,R),T=norm([P[0]*cd-R[0],P[1]*cd-R[1],P[2]*cd-R[2]]),fire=Math.random()<.07,len=(5+22*Math.sqrt(1-cd*cd))*(.6+.8*Math.random())*(fire?1.5:1)*D,q=Math.random();
-  mets.push({P,T,len,t0:ts,dur:300+len/D*24,br:fire?1:.4+.6*Math.random()**2,fire,rgb:q<.2?'160,255,214':q<.55?'255,244,214':'255,255,255'});
+  const br=fire?1:.4+.6*Math.random()**2,m={P,T,len,t0:ts,dur:300+len/D*24,br,fire,rgb:q<.2?'160,255,214':q<.55?'255,244,214':'255,255,255'};m.o=metInfo(m);mets.push(m);lastMet={o:m.o,t:performance.now()};
 }
 function drawMets(ts){
   if(ts>nextM){if(set.real){const r=rate(Date.now());if(armedM)spawn(ts);armedM=r>.5;nextM=ts+(armedM?-Math.log(1-Math.random())*3.6e6/r:1e4)}else{armedM=false;nextM=ts+450+Math.random()*1900;spawn(ts)}}
   ctx.lineCap='round';
   mets=mets.filter(m=>{
-    const p=(ts-m.t0)/m.dur,tail=m.fire?2.6:.8;if(p>1+tail)return false;
+    const p=(ts-m.t0)/m.dur,tail=m.fire?2.6:.8;if(p>1+tail+4000/m.dur)return false;if(p>1+tail){const s=m.len*.5;if(pj(m.P[0]*Math.cos(s)+m.T[0]*Math.sin(s),m.P[1]*Math.cos(s)+m.T[1]*Math.sin(s),m.P[2]*Math.cos(s)+m.T[2]*Math.sin(s))&&on(0))PK.push([PX,PY,m.o]);return true}
     const hp=Math.min(1,p),sH=m.len*hp,s0=Math.max(0,sH-m.len*.6),fade=p>1?1-(p-1)/tail:1,K=10;let lx=0,ly=0,ok=false;
     for(let j=0;j<=K;j++){const s=s0+(sH-s0)*j/K,c=Math.cos(s),sn=Math.sin(s),v=pj(m.P[0]*c+m.T[0]*sn,m.P[1]*c+m.T[1]*sn,m.P[2]*c+m.T[2]*sn);
       if(v&&ok){const k=j/K;ctx.strokeStyle=`rgba(${m.rgb},${(fade*m.br*k**1.6).toFixed(3)})`;ctx.lineWidth=(m.fire?3.8:2.6)*(.35+.65*k);ctx.beginPath();ctx.moveTo(lx,ly);ctx.lineTo(PX,PY);ctx.stroke()}
       lx=PX;ly=PY;ok=v}
-    if(ok&&p<1.15){const g=(m.fire?34:17)*m.br*(p>1?1+(p-1)*9:1),al=p>1?1-(p-1)/.15:1;ctx.globalAlpha=Math.max(0,al);ctx.drawImage(GW,lx-g,ly-g,g*2,g*2);ctx.globalAlpha=1}
+    if(ok)PK.push([lx,ly,m.o]);if(ok&&p<1.15){const g=(m.fire?34:17)*m.br*(p>1?1+(p-1)*9:1),al=p>1?1-(p-1)/.15:1;ctx.globalAlpha=Math.max(0,al);ctx.drawImage(GW,lx-g,ly-g,g*2,g*2);ctx.globalAlpha=1}
     return true});
 }
 function drawGround(){
@@ -365,13 +365,23 @@ function pick(x,y){
   best?showInfo(best):hideInfo();
 }
 
+const waitTxt=r=>{const w=60/r;return w<1.5?'minute':w<90?Math.round(w)+' min':(w/60).toFixed(1)+' hr'};
+function metInfo(m){
+  const s=m.len*.5,mid=norm([m.P[0]*Math.cos(s)+m.T[0]*Math.sin(s),m.P[1]*Math.cos(s)+m.T[1]*Math.sin(s),m.P[2]*Math.cos(s)+m.T[2]*Math.sin(s)]);
+  const speed=34+2*Math.random(),h1=Math.round(98+8*Math.random()),h2=Math.round(m.fire?55+15*Math.random():72+10*Math.random()),a=Math.max(1,altOf(mid)),Re=6371,h=(h1+h2)/2;
+  const dist=Math.round(Math.sqrt((Re+h)**2-(Re*C(a))**2)-Re*S(a)),mag=m.fire?-(3+3*Math.random()):4-5*m.br;
+  const size=mag<-3?'1–2 cm, about a grape':mag<-1?'about 5 mm, a pea':mag<1?'2–3 mm':mag<3?'about 1 mm':'under 1 mm, a grain of sand';
+  return{kind:'meteor',name:(m.fire?'Geminid fireball #':'Geminid #')+(++metN),col:'#fff',h:mid,speed,dist,
+    sub:'Simulated example · parent asteroid 3200 Phaethon',
+    fact:`${speed.toFixed(1)} km/s · burns from ${h1} km down to ${h2} km · about ${dist} km from you · magnitude ${mag.toFixed(1)} · particle ${size}. Figures are typical for a Geminid at this spot in your sky. Real meteors can't be detected or predicted one by one.`}
+}
 /* ---------- info card, target guidance ---------- */
 let sel=null;
 const where=o=>{const v=vec(o),a=altOf(v);return a>0?`${Math.round(a)}° up · ${dname(azOf(v))} (${Math.round(azOf(v))}°)`:`Below the horizon, ${Math.round(-a)}° down`};
-function showInfo(o){sel=o;$('iname').textContent=o.name;$('isub').textContent=o.sub||'';$('ifact').textContent=o.fact||'';$('ifact').hidden=!o.fact;$('ilive').textContent=where(o);
+function showInfo(o){sel=o;$('iname').textContent=o.name;$('isub').textContent=o.sub||'';$('ifact').textContent=o.fact||'';$('ifact').hidden=!o.fact;$('ilive').textContent=where(o);$('igo').hidden=o.kind==='meteor';
   const el=$('info');el.hidden=true;void el.offsetWidth;el.hidden=false;$('saw').hidden=true;$('sim').style.visibility='hidden'}
 function hideInfo(){sel=null;$('info').hidden=true;$('saw').hidden=false;$('sim').style.visibility=''}
-$('ix').onclick=hideInfo;$('igo').onclick=()=>{const o=sel;hideInfo();setTarget(o)};
+$('ix').onclick=hideInfo;$('sim').onclick=()=>{if(lastMet&&performance.now()-lastMet.t<6000)showInfo(lastMet.o);else openSheet('met')};$('igo').onclick=()=>{const o=sel;hideInfo();setTarget(o)};
 function setTarget(o){target=o;locked=false;$('guide').hidden=!o;if(!o)return;$('gname').textContent=o.name;
   if(mode==='touch'){const v=vec(o);slew={a0:az,h0:alt,a1:azOf(v),h1:Math.max(-20,Math.min(89,altOf(v))),t0:performance.now()};touched=true}hud()}
 $('gx').onclick=()=>setTarget(null);
@@ -386,7 +396,7 @@ function hud(){
   if(target){const v=vec(target),ta=altOf(v),ang=Math.acos(Math.max(-1,Math.min(1,dot(v,Fw))))/D,da=W180(azOf(v)-lz),dh=ta-la,g=$('guide');g.classList.toggle('lock',locked);
     $('gname').textContent=locked?target.name+' · on target':target.name;
     $('ghow').textContent=locked?where(target):ta<0?`Below the horizon now · ${dname(azOf(v))}`:mode==='sensor'?[Math.abs(da)>4?`Turn ${da>0?'right':'left'} ${Math.abs(Math.round(da))}°`:'',Math.abs(dh)>4?`tilt ${dh>0?'up':'down'} ${Math.abs(Math.round(dh))}°`:''].filter(Boolean).join(', ')||'Almost there':`${Math.round(ang)}° away · ${where(target)}`}
-  const s=$('sim');s.hidden=!set.met;if(set.met)s.textContent=RAD.h[2]<=0?'Radiant is below the horizon':set.real?`Simulated at tonight's rate, about ${Math.max(1,Math.round(rate(t)))}/hr`:'Simulated meteor paths';
+  const s=$('sim');s.hidden=!set.met;if(set.met){const r=rate(t),rec=lastMet&&performance.now()-lastMet.t<6000;s.innerHTML=rec?`<b>${esc(lastMet.o.name)} · tap for details</b>${lastMet.o.speed.toFixed(0)} km/s · ${lastMet.o.dist} km away`:RAD.h[2]<=0?'Radiant is below the horizon':`<b>Simulated meteors</b>${r>.5?'Real rate: 1 every '+waitTxt(r):'Tap a streak for details'}`}
 }
 
 /* ---------- sensors, camera, location ---------- */
@@ -466,17 +476,21 @@ function metSheet(){
   const now=Date.now(),s=new Date(nightStart()+6*36e5),hrs=Array.from({length:12},(_,i)=>+s+i*36e5),rs=hrs.map(t=>rate(t+18e5)),mx=Math.max(1,...rs),bi=rs.indexOf(Math.max(...rs));
   shb.innerHTML=`<h2>Meteors tonight</h2><div class="hero" id="mRate">--</div><p>meteors an hour expected right now from your sky</p>${seg('sq',SKY.map(s=>s[0]),set.sq)}
   <div class="stats"><div><small>Radiant</small><b id="mRad">--</b></div><div><small>Sky</small><b id="mSky">--</b></div><div><small>Moon</small><b id="mMoon">--</b></div></div>
+  <div class="stats"><div><small>Average wait</small><b id="mWait">--</b></div><div><small>Next minute</small><b id="mNext">--</b></div><div><small>Speed</small><b>35 km/s</b></div></div>
   <h3>Hour by hour, 6 pm to 6 am</h3><div class="bars">${rs.map((r,i)=>`<span class="${now>=hrs[i]&&now<hrs[i]+36e5?'now':''}" style="height:${r/mx*100}%"></span>`).join('')}</div><div class="axis"><span>6 pm</span><span>midnight</span><span>6 am</span></div>
   <p>${rs[bi]>0?`Best hour starts ${tf(hrs[bi])}: about ${Math.round(rs[bi])} an hour.`:'No dark hours with the radiant up tonight.'} The shower's maximum falls in India's daytime on 14 December, so the hours before dawn are the strongest dark window.</p>
   <h3>Your count</h3><div class="stats"><div><small>Tonight</small><b id="cTot">0</b></div><div><small>Last hour</small><b id="cHr">0</b></div><div><small>Last seen</small><b id="cLast">--</b></div></div>
   <div class="duo"><button class="btn" id="undo">Undo last</button><button class="btn" id="clr">Clear count</button></div>
+  <h3>What's live and what's simulated</h3>
+  <p>Live: your location and time, the radiant, stars, planets, the Moon and galaxies, and tonight's rate forecast.</p>
+  <p>Simulated: each meteor streak. Its direction, speed, height and distance follow real Geminid physics, but no app can detect or predict an individual meteor, and meteors have no names.</p>
   <p>Rates are estimates from a peak of 150 an hour, the radiant's height and your sky darkness.</p>`;
   $('undo').onclick=()=>{log.pop();saveLog();drawCount()};
   let armed=0;$('clr').onclick=e=>{if(!armed){armed=1;e.target.textContent='Tap again to clear';setTimeout(()=>{armed=0;if($('clr'))$('clr').textContent='Clear count'},3000);return}log=[];saveLog();metSheet()};
   metLive();drawCount();
 }
 function metLive(){if(!$('mRate'))return;const t=Date.now(),r=rate(t),v=RAD.h;$('mRate').textContent=r>0?'~'+Math.max(1,Math.round(r)):'0';
-  $('mRad').textContent=v[2]>0?`${Math.round(altOf(v))}° ${dname(azOf(v))}`:'Below';$('mSky').textContent=sunAlt<-18?'Dark':sunAlt<-6?'Twilight':'Daylight';$('mMoon').textContent=`${BODY[1].h[2]>0?'Up':'Set'} ${Math.round(moonPh*100)}%`}
+  $('mRad').textContent=v[2]>0?`${Math.round(altOf(v))}° ${dname(azOf(v))}`:'Below';$('mSky').textContent=sunAlt<-18?'Dark':sunAlt<-6?'Twilight':'Daylight';$('mMoon').textContent=`${BODY[1].h[2]>0?'Up':'Set'} ${Math.round(moonPh*100)}%`;if($('mWait')){$('mWait').textContent=r>.5?waitTxt(r):'--';$('mNext').textContent=r>.5?Math.round((1-Math.exp(-r/60))*100)+'%':'0%'}}
 shb.addEventListener('click',e=>{
   const r=e.target.closest('.row');if(r){const o=FIND[+r.dataset.f];closeSheet();setTarget(o);return}
   const b=e.target.closest('.seg button');if(b){const s=b.parentNode,k=s.dataset.seg,i=+b.dataset.i;set[k]=i;save();s.style.setProperty('--i',i);[...s.querySelectorAll('button')].forEach(x=>x.setAttribute('aria-pressed',x===b));if(k==='sq')metSheet();nextM=0;armedM=false;hud()}});
